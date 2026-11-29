@@ -348,7 +348,9 @@ class CarControllerEUCD(CarControllerBase):
         sends.append(create_eucd_fsm4(self.packer, stock_fsm4, self.eucd_accel))
         continue
       # b0 alternates 55/AA as the camera's, b1 F1 -> F9 stopping, no brake but OP's
-      fsm4 = {**self.eucd_tpl_fsm4, "Byte_0": stock_fsm4["Byte_0"], "ACC_BrakeRequest": 0, "ACC_Stopping": int(self.eucd_stopping),
+      # Lead speed live from the camera, not the template's frozen one (the cluster showed a fixed lead speed)
+      fsm4 = {**self.eucd_tpl_fsm4, "Byte_0": stock_fsm4["Byte_0"], "ACC_LeadSpeed": stock_fsm4["ACC_LeadSpeed"],
+              "ACC_BrakeRequest": 0, "ACC_Stopping": int(self.eucd_stopping),
               "Byte_5_b7": 1, "ACC_BrakeTarget": eucd_fsm4_brake_value(0., False) & 0x3FFF}
       # The car holds (or the driver's gas): brake request released, like the camera 50 ms after the hold
       mode = None if (self.eucd_holding or self.eucd_driver_gas) else self.eucd_long_mode
