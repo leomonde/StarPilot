@@ -140,6 +140,24 @@ def test_no_ownership_before_the_templates():
   assert not cc.eucd_own
 
 
+def test_templates_only_from_this_engagement():
+  # A data template from an earlier engagement (b0 bit6 off) made the ECM drop the drive-off (route 81, 222 s)
+  cc, CS, CC = owner(), car(v=20., standstill=False), control()
+  CS.eucd_stock_FSM3["Byte_01"] = 0x15
+  owning(cc, CS, CC)
+  CC.longActive = CC.enabled = CS.eucd_ecm_acc_engaged = False
+  for _ in range(2):
+    cc._eucd_ownership(CC, CS)
+  assert not cc.eucd_own and cc.eucd_tpl_fsm3 == {}
+  CC.longActive = CC.enabled = CS.eucd_ecm_acc_engaged = True
+  CS.eucd_stock_FSM3 = {**CS.eucd_stock_FSM3, "Byte_01": 0x1D, "FrameKind": 0}
+  cc._eucd_ownership(CC, CS)
+  assert not cc.eucd_own  # only the type frame seen so far
+  CS.eucd_stock_FSM3 = {**CS.eucd_stock_FSM3, "FrameKind": 0x81}
+  cc._eucd_ownership(CC, CS)
+  assert cc.eucd_own and cc.eucd_tpl_fsm3["data"]["Byte_01"] == 0x1D
+
+
 def stopped(seconds=3.):
   """OP's stop at standstill, the car holding."""
   cc, CS, CC = owner(), car(hold=True, v=5., standstill=False), control()

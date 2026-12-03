@@ -189,6 +189,8 @@ class CarControllerEUCD(CarControllerBase):
     """Templates, and when OP takes and gives back the ECM."""
     CCP = CarControllerEUCDParams
     clean = eucd_cam_clean(CS)
+    if not CS.eucd_ecm_acc_engaged and not self.eucd_own:
+      self.eucd_tpl_fsm3 = {}
     if CS.eucd_ecm_acc_engaged and clean and not self.eucd_own:
       for f in CS.eucd_stock_FSM0_frames:
         self.eucd_tpl_fsm0[int(f["Byte_0"])] = f
