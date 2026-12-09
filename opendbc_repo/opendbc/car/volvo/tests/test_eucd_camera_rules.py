@@ -95,7 +95,7 @@ def car(engaged=True, cam_enabled=1, v=0., standstill=True, hold=False, gas=Fals
   return SimpleNamespace(eucd_ecm_acc_engaged=engaged, eucd_car_hold=hold, eucd_ecm_standstill_ready=False,
                          eucd_stock_FSM3={"ACC_NoTargetCancel": 0, "Byte_6": 0, "FrameKind": 0x81, "ACC_Check": 0},
                          eucd_stock_FSM0_frames=[{"Byte_0": 0, "ACC_AbortCode": 0, "ACC_Enabled": cam_enabled}],
-                         eucd_stock_FSM4_frames=[{"Byte_2": 0, "Byte_0": 0x55, "ACC_BrakeRequest": 0}],
+                         eucd_stock_FSM4_frames=[{"Byte_2": 0, "Byte_0": 0x55, "ACC_BrakeRequest": 0, "ACC_LeadSpeed": 0}],
                          out=SimpleNamespace(vEgo=v, standstill=standstill, gasPressed=gas))
 
 
@@ -173,6 +173,17 @@ def stopped(seconds=3.):
 def fsm4_brake_requested(cc, CS):
   dat = cc._eucd_relay_fsm4(CS)[0][1]
   return bool((dat[5] >> 6) & 1)
+
+
+def test_lead_speed_live_while_owning():
+  # The dashboard's lead speed (FSM4 b3) from the camera's live frame, not the frozen template
+  cc, CS, CC = owner(), car(v=14., standstill=False), control(accel=0.)
+  CS.eucd_stock_FSM4_frames = [{**CS.eucd_stock_FSM4_frames[0], "ACC_LeadSpeed": 50}]
+  owning(cc, CS, CC)
+  assert cc.eucd_tpl_fsm4["ACC_LeadSpeed"] == 50
+  for speed in (48, 31, 0):
+    CS.eucd_stock_FSM4_frames = [{**CS.eucd_stock_FSM4_frames[0], "ACC_LeadSpeed": speed}]
+    assert cc._eucd_relay_fsm4(CS)[0][1][3] == speed
 
 
 def test_driver_gas_in_the_stop_drives_off_engaged():
