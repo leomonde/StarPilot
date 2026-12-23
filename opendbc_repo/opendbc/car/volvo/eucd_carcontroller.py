@@ -48,7 +48,7 @@ class CarControllerEUCD(CarControllerBase):
     self.eucd_accel = 0.0
     self.eucd_own = False  # OP owns the ECM with the camera's templates, the camera shown ACC standby
     self.eucd_exit_standby_frames = 0  # OP's long ended with the ECM still engaged: camera still shown standby
-    self.eucd_tpl_fsm0: dict[int, dict] = {}  # camera's clean frames: FSM0 by Byte_0, FSM3 data/type, FSM4
+    # camera's clean frames: FSM3 data/type, FSM4
     self.eucd_tpl_fsm3: dict[str, dict] = {}
     self.eucd_tpl_fsm4: dict | None = None
     self.eucd_brake_hold_b0: int | None = None
@@ -192,13 +192,11 @@ class CarControllerEUCD(CarControllerBase):
     if not CS.eucd_ecm_acc_engaged and not self.eucd_own:
       self.eucd_tpl_fsm3 = {}
     if CS.eucd_ecm_acc_engaged and clean and not self.eucd_own:
-      for f in CS.eucd_stock_FSM0_frames:
-        self.eucd_tpl_fsm0[int(f["Byte_0"])] = f
       # ACC_Check is the camera's instant ack: kept out of the template, the ECM braked in the drive-off (routes 8a2, 8a3)
       self.eucd_tpl_fsm3["data" if int(CS.eucd_stock_FSM3["FrameKind"]) == 0x81 else "type"] = {**CS.eucd_stock_FSM3, "ACC_Check": 0}
       if CS.eucd_stock_FSM4_frames:
         self.eucd_tpl_fsm4 = CS.eucd_stock_FSM4_frames[-1]
-    have_templates = self.eucd_tpl_fsm0 and len(self.eucd_tpl_fsm3) == 2 and self.eucd_tpl_fsm4 is not None
+    have_templates = len(self.eucd_tpl_fsm3) == 2 and self.eucd_tpl_fsm4 is not None
 
     # Driver's gas keeps OP owning (the panda keeps the camera off the ECM) until OP's long is back (route 518bf777|6e)
     self.eucd_driver_gas = self.eucd_own and CC.enabled and (CS.out.gasPressed or (self.eucd_driver_gas and not CC.longActive))
@@ -269,12 +267,12 @@ class CarControllerEUCD(CarControllerBase):
     return self.eucd_stopped_frames * DT_CTRL >= CCP.EUCD_STANDSTILL_DELAY + CCP.EUCD_ECM_READY_TIMEOUT
 
   def _eucd_fsm0(self, stock_fsm0, lead: bool):
-    """FSM0 to the ECM: the camera's, or its template while OP owns the ECM (its standby kept from the ECM)."""
+    """FSM0 to the car: the camera's live frame, its ACC shown engaged while OP owns the ECM (its standby kept from the ECM)."""
     if not self.eucd_own:
       return stock_fsm0
-    tpl = self.eucd_tpl_fsm0.get(int(stock_fsm0["Byte_0"]), next(iter(self.eucd_tpl_fsm0.values())))
-    # Lead icon from OP's lead, not the template's frozen one, which flickered between keys (route 37, seg 3)
-    return {**tpl, "ACC_FrontCar": int(lead)}
+    # Only the ACC state is OP's. The camera alternates two frames (Byte_0 bit 4): with one of them missing for 1 s
+    # the car flags the camera, which then gives up ("collision warning not available")
+    return {**stock_fsm0, "ACC_Available": 1, "ACC_Enabled": 1, "ACC_AbortCode": 0, "ACC_FrontCar": int(lead)}
 
   # ---- Longitudinal ----
 

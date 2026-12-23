@@ -346,7 +346,6 @@ def test_stopping_keeps_the_camera_brake():
   cc.eucd_own = True
   cc.eucd_tpl_fsm3 = {"data": dict(cs.eucd_stock_FSM3), "type": {**cs.eucd_stock_FSM3, "FrameKind": 0}}
   cc.eucd_tpl_fsm4 = {"Byte_0": 0x55, "ACC_BrakeRequest": 0, "ACC_BrakeTarget": 13332, "Byte_5_b7": 1}
-  cc.eucd_tpl_fsm0 = {0: {"Byte_0": 0, "ACC_AbortCode": 0, "ACC_Enabled": 1}}
   CC = structs.CarControl(enabled=True, latActive=False, longActive=True)
   CC.actuators.accel = -0.15
   sends = cc.update(CC.as_reader(), cs, 0)[1]
